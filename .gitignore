@@ -1,0 +1,7 @@
+/keys/
+.env
+.env.*
+!.env.example
+.idea/
+.DS_Store
+start.txt
