@@ -136,3 +136,42 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 }
+
+func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
+
+	id, ok := token.UserIDFromContext(r.Context())
+
+	if !ok {
+		log.Printf("me: not ok")
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+
+	user, err := h.ser.GetProfile(r.Context(), id)
+
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrUserNotFound):
+			http.Error(w, "user not found", http.StatusNotFound)
+		default:
+			log.Printf("get profile: %v", err)
+			http.Error(w, "internal server error", http.StatusInternalServerError)
+		}
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+
+	resp := userResponse{
+		ID:        user.ID,
+		Username:  user.Username,
+		Email:     user.Email,
+		CreatedAt: user.CreatedAt,
+	}
+
+	err = json.NewEncoder(w).Encode(resp)
+
+	if err != nil {
+		log.Printf("handler me: %v", err)
+	}
+}

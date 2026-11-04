@@ -125,3 +125,7 @@ func (s *Service) Authenticate(
 
 	return us, nil
 }
+
+func (s *Service) GetProfile(ctx context.Context, id int64) (*User, error) {
+	return s.repo.GetByID(ctx, id)
+}

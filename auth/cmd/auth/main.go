@@ -40,15 +40,24 @@ func main() {
 		return
 	}
 
-	pathJwtKey := os.Getenv("JWT_PRIVATE_KEY_PATH")
+	pathPrivateJwtKey := os.Getenv("JWT_PRIVATE_KEY_PATH")
 
-	if pathJwtKey == "" {
+	if pathPrivateJwtKey == "" {
 		log.Fatal("JWT_PRIVATE_KEY_PATH is required")
+		return
+	}
+
+	pathPublicJwtKey := os.Getenv("JWT_PUBLIC_KEY_PATH")
+
+	if pathPublicJwtKey == "" {
+		log.Fatal("JWT_PUBLIC_KEY_PATH is required")
 		return
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
+
+	// ============================================================================
 
 	pool, err := pgxpool.New(ctx, databaseURL)
 	if err != nil {
@@ -68,7 +77,7 @@ func main() {
 
 	log.Print("database connected")
 
-	privateKey, err := token.LoadPrivateKey(pathJwtKey)
+	privateKey, err := token.LoadPrivateKey(pathPrivateJwtKey)
 
 	if err != nil {
 		log.Printf("load private key: %v", err)
@@ -78,18 +87,32 @@ func main() {
 	log.Print("private key loaded")
 	tokenLifetime := 30 * time.Minute
 
-	man := token.NewManager(privateKey, tokenLifetime)
+	publicKey, err := token.LoadPublicKey(pathPublicJwtKey)
+	if err != nil {
+		log.Printf("load public key: %v", err)
+		return
+	}
 
-	rep := user.NewRepository(pool)
+	log.Print("public key loaded")
 
-	serv := user.NewService(rep)
+	// ============================================================================
 
-	h := user.NewHandler(serv, man)
+	verifier := token.NewVerifier(publicKey)
+
+	manager := token.NewManager(privateKey, tokenLifetime)
+
+	repository := user.NewRepository(pool)
+
+	service := user.NewService(repository)
+
+	handler := user.NewHandler(service, manager)
 
 	mux := http.NewServeMux()
+
+	mux.HandleFunc("GET /me", verifier.Middleware(handler.Me))
 	mux.HandleFunc("GET /health", handlerHealth)
-	mux.HandleFunc("POST /register", h.Register)
-	mux.HandleFunc("POST /login", h.Login)
+	mux.HandleFunc("POST /register", handler.Register)
+	mux.HandleFunc("POST /login", handler.Login)
 
 	server := http.Server{
 		Addr:              addr,

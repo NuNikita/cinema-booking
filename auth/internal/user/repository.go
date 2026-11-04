@@ -65,7 +65,7 @@ func (r *Repository) GetByEmail(ctx context.Context, email string) (*User, error
 }
 
 func (r *Repository) GetByLogin(ctx context.Context, login string) (*User, error) {
-	if strings.Contains(login,"@"){
+	if strings.Contains(login, "@") {
 		return r.GetByEmail(ctx, login)
 	}
 
@@ -86,5 +86,21 @@ func (r *Repository) GetByLogin(ctx context.Context, login string) (*User, error
 	}
 
 	return &u, nil
+}
 
+func (r *Repository) GetByID(ctx context.Context, id int64) (*User, error) {
+	const query = `
+	SELECT id, username, email, password_hash, created_at
+	FROM users
+	WHERE id = $1
+`
+	u := User{}
+	err := r.pool.QueryRow(ctx, query, id).Scan(&u.ID, &u.Username, &u.Email, &u.PasswordHash, &u.CreatedAt)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrUserNotFound
+		}
+		return nil, fmt.Errorf("get user by id: %w", err)
+	}
+	return &u, nil
 }
