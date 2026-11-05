@@ -2,6 +2,7 @@ package main
 
 import (
 	"cinema-booking/movie/internal/movie"
+	"cinema-booking/movie/internal/token"
 	"context"
 	"encoding/json"
 	"errors"
@@ -41,6 +42,21 @@ func main() {
 		return
 	}
 
+	publicJwtPath := os.Getenv("JWT_PUBLIC_KEY_PATH")
+
+	if publicJwtPath == "" {
+		log.Fatal("JWT_PUBLIC_KEY_PATH is required")
+		return
+	}
+
+	publicKey, err := token.LoadPublicKey(publicJwtPath)
+
+	if err != nil {
+		log.Fatalf("load public key: %v", err)
+	}
+
+	log.Printf("public key loaded")
+
 	// ==============================================================================
 
 	ctx, stop := signal.NotifyContext(
@@ -69,6 +85,7 @@ func main() {
 	log.Print("database connected")
 
 	// ==============================================================================
+	v := token.NewVerifier(publicKey)
 	repository := movie.NewRepository(pool)
 	service := movie.NewService(repository)
 	h := movie.NewHandler(service)
@@ -76,6 +93,7 @@ func main() {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /health", health)
+	mux.HandleFunc("POST /movies", v.RequireAdmin(h.Create))
 	mux.HandleFunc("GET /movies/{id}", h.GetByID)
 	mux.HandleFunc("GET /movies", h.List)
 

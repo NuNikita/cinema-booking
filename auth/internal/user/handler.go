@@ -115,7 +115,7 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	AccToken, err := h.tokenManager.Generate(user.ID)
+	AccToken, err := h.tokenManager.Generate(user.ID, user.Role)
 
 	if err != nil {
 		log.Printf("Login generate token: %v", err)

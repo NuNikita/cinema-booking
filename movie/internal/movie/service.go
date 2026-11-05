@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 )
 
 type Service struct {
@@ -14,7 +15,32 @@ func NewService(rep *Repository) *Service {
 	return &Service{rep: rep}
 }
 
+type CreateInput struct {
+	Title           string
+	Description     string
+	DurationMinutes int
+}
+
 var ErrInvalidInput = errors.New("invalid input")
+
+func (s *Service) Create(ctx context.Context, input CreateInput) (*Movie, error) {
+	title := strings.TrimSpace(input.Title)
+
+	if title == "" || input.DurationMinutes < 1 {
+		return nil, ErrInvalidInput
+	}
+
+	movie := &Movie{Title: title, Description: input.Description, DurationMinutes: input.DurationMinutes}
+
+	err := s.rep.Create(ctx, movie)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return movie, nil
+
+}
 
 func (s *Service) GetByID(ctx context.Context, id int64) (*Movie, error) {
 

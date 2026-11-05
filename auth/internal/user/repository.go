@@ -26,7 +26,7 @@ func (r *Repository) Create(ctx context.Context, u *User) error {
 	const query = `
 	INSERT INTO users (username, email, password_hash)
 	VALUES ($1, $2, $3)
-	RETURNING id, created_at
+	RETURNING id, created_at, role
 `
 
 	err := r.pool.QueryRow(
@@ -35,7 +35,7 @@ func (r *Repository) Create(ctx context.Context, u *User) error {
 		u.Username,
 		u.Email,
 		u.PasswordHash,
-	).Scan(&u.ID, &u.CreatedAt)
+	).Scan(&u.ID, &u.CreatedAt, &u.Role)
 
 	if err != nil {
 		var pgErr *pgconn.PgError
@@ -49,12 +49,12 @@ func (r *Repository) Create(ctx context.Context, u *User) error {
 
 func (r *Repository) GetByEmail(ctx context.Context, email string) (*User, error) {
 	const query = `
-	SELECT id, username, email, password_hash, created_at
+	SELECT id, username, email, password_hash, created_at, role
 	FROM users
 	WHERE email = $1
 `
 	u := User{}
-	err := r.pool.QueryRow(ctx, query, email).Scan(&u.ID, &u.Username, &u.Email, &u.PasswordHash, &u.CreatedAt)
+	err := r.pool.QueryRow(ctx, query, email).Scan(&u.ID, &u.Username, &u.Email, &u.PasswordHash, &u.CreatedAt, &u.Role)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrUserNotFound
@@ -70,13 +70,13 @@ func (r *Repository) GetByLogin(ctx context.Context, login string) (*User, error
 	}
 
 	const query = `
-	SELECT id, username, email, password_hash, created_at
+	SELECT id, username, email, password_hash, created_at, role
 	FROM users
 	WHERE username = $1
 `
 
 	u := User{}
-	err := r.pool.QueryRow(ctx, query, login).Scan(&u.ID, &u.Username, &u.Email, &u.PasswordHash, &u.CreatedAt)
+	err := r.pool.QueryRow(ctx, query, login).Scan(&u.ID, &u.Username, &u.Email, &u.PasswordHash, &u.CreatedAt, &u.Role)
 
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -90,12 +90,12 @@ func (r *Repository) GetByLogin(ctx context.Context, login string) (*User, error
 
 func (r *Repository) GetByID(ctx context.Context, id int64) (*User, error) {
 	const query = `
-	SELECT id, username, email, password_hash, created_at
+	SELECT id, username, email, password_hash, created_at, role
 	FROM users
 	WHERE id = $1
 `
 	u := User{}
-	err := r.pool.QueryRow(ctx, query, id).Scan(&u.ID, &u.Username, &u.Email, &u.PasswordHash, &u.CreatedAt)
+	err := r.pool.QueryRow(ctx, query, id).Scan(&u.ID, &u.Username, &u.Email, &u.PasswordHash, &u.CreatedAt, &u.Role)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrUserNotFound

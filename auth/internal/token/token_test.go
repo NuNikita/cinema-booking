@@ -21,7 +21,7 @@ func TestGenerateAndVerify(t *testing.T) {
 
 	const wantID int64 = 42
 
-	rawToken, err := manager.Generate(wantID)
+	rawToken, err := manager.Generate(wantID, "user")
 	if err != nil {
 		t.Fatalf("generate token: %v", err)
 	}
@@ -47,7 +47,7 @@ func TestVerifyExpiredToken(t *testing.T) {
 	manager := NewManager(key, -time.Second)
 	verifier := NewVerifier(&key.PublicKey)
 
-	tok, err := manager.Generate(userId)
+	tok, err := manager.Generate(userId, "user")
 
 	if err != nil {
 		t.Fatalf("generate token: %v", err)
@@ -75,7 +75,7 @@ func TestVerifyWrongKey(t *testing.T) {
 	manager := NewManager(signingKey, time.Minute)
 	verifier := NewVerifier(&otherKey.PublicKey)
 
-	rawToken, err := manager.Generate(42)
+	rawToken, err := manager.Generate(42, "user")
 	if err != nil {
 		t.Fatalf("generate token: %v", err)
 	}

@@ -62,6 +62,10 @@ func TestRepositoryCreateAndGetByID(t *testing.T) {
 		t.Fatal("expected PostgreSQL to set created_at")
 	}
 
+	if want.Role != "user" {
+		t.Errorf("expected default role user, got %q", want.Role)
+	}
+
 	got, err := repo.GetByID(ctx, want.ID)
 	if err != nil {
 		t.Fatalf("get user by ID: %v", err)
@@ -80,6 +84,35 @@ func TestRepositoryCreateAndGetByID(t *testing.T) {
 	if !got.CreatedAt.Equal(want.CreatedAt) {
 		t.Errorf("got created_at %v, want %v", got.CreatedAt, want.CreatedAt)
 	}
+
+	if got.Role != want.Role {
+		t.Errorf("expected role %q, got %q", want.Role, got.Role)
+	}
+
+	got, err = repo.GetByEmail(ctx, want.Email)
+
+	if err != nil {
+		t.Fatalf("get user by email: %v", err)
+	}
+	if got == nil {
+		t.Fatal("expected a user, got nil")
+	}
+
+	if got.ID != want.ID || got.Username != want.Username || got.Email != want.Email {
+		t.Errorf("got ID=%d username=%q email=%q, want ID=%d username=%q email=%q",
+			got.ID, got.Username, got.Email, want.ID, want.Username, want.Email)
+	}
+	if got.PasswordHash != want.PasswordHash {
+		t.Error("password hash differs from the stored value")
+	}
+	if !got.CreatedAt.Equal(want.CreatedAt) {
+		t.Errorf("got created_at %v, want %v", got.CreatedAt, want.CreatedAt)
+	}
+
+	if got.Role != want.Role {
+		t.Errorf("expected role %q, got %q", want.Role, got.Role)
+	}
+
 }
 
 func TestRepositoryGetByIDNotFound(t *testing.T) {
