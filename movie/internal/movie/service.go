@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 )
 
@@ -15,7 +16,7 @@ func NewService(rep *Repository) *Service {
 	return &Service{rep: rep}
 }
 
-type CreateInput struct {
+type MovieInput struct {
 	Title           string
 	Description     string
 	DurationMinutes int
@@ -23,10 +24,45 @@ type CreateInput struct {
 
 var ErrInvalidInput = errors.New("invalid input")
 
-func (s *Service) Create(ctx context.Context, input CreateInput) (*Movie, error) {
+func (s *Service) Update(ctx context.Context, inp MovieInput, id int64) (*Movie, error) {
+	if id < 1 {
+		return nil, ErrInvalidInput
+	}
+
+	title := strings.TrimSpace(inp.Title)
+	if title == "" || inp.DurationMinutes < 1 || inp.DurationMinutes > math.MaxInt32 {
+		return nil, ErrInvalidInput
+	}
+
+	movie := &Movie{
+		ID:              id,
+		Title:           title,
+		Description:     inp.Description,
+		DurationMinutes: inp.DurationMinutes,
+	}
+
+	err := s.rep.Update(ctx, movie)
+
+	if err != nil {
+		return nil, err
+	}
+	return movie, nil
+}
+
+func (s *Service) Delete(ctx context.Context, id int64) error {
+	if id < 1 {
+		return ErrInvalidInput
+	}
+
+	err := s.rep.Delete(ctx, id)
+
+	return err
+}
+
+func (s *Service) Create(ctx context.Context, input MovieInput) (*Movie, error) {
 	title := strings.TrimSpace(input.Title)
 
-	if title == "" || input.DurationMinutes < 1 {
+	if title == "" || input.DurationMinutes < 1 || input.DurationMinutes > math.MaxInt32 {
 		return nil, ErrInvalidInput
 	}
 

@@ -93,6 +93,8 @@ func main() {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /health", health)
+	mux.HandleFunc("PUT /movies/{id}", v.RequireAdmin(h.Update))
+	mux.HandleFunc("DELETE /movies/{id}", v.RequireAdmin(h.Delete))
 	mux.HandleFunc("POST /movies", v.RequireAdmin(h.Create))
 	mux.HandleFunc("GET /movies/{id}", h.GetByID)
 	mux.HandleFunc("GET /movies", h.List)

@@ -36,6 +36,45 @@ func (r *Repository) Create(ctx context.Context, movie *Movie) error {
 	return nil
 }
 
+func (r *Repository) Update(ctx context.Context, movie *Movie) error {
+	const query = `
+	UPDATE movies
+	SET title = $1,
+	    description = $2,
+	    duration_minutes = $3
+	WHERE id = $4
+	RETURNING created_at;
+`
+	err := r.pool.QueryRow(ctx, query, movie.Title, movie.Description, movie.DurationMinutes, movie.ID).Scan(&movie.CreatedAt)
+
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrMovieNotFound
+		}
+		return fmt.Errorf("update repository: %w", err)
+	}
+	return nil
+}
+
+func (r *Repository) Delete(ctx context.Context, id int64) error {
+	const query = `
+	DELETE FROM movies
+	WHERE id = $1;
+`
+	res, err := r.pool.Exec(ctx, query, id)
+
+	if err != nil {
+		return fmt.Errorf("delete repository: %w", err)
+	}
+
+	if res.RowsAffected() == 0 {
+		return ErrMovieNotFound
+	}
+
+	return nil
+
+}
+
 func (r *Repository) GetByID(ctx context.Context, id int64) (*Movie, error) {
 	const query = `
 	SELECT id, title, description, duration_minutes, created_at

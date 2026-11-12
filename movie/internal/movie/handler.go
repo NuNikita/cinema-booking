@@ -6,7 +6,6 @@ import (
 	"log"
 	"net/http"
 	"strconv"
-	"time"
 )
 
 type Handler struct {
@@ -15,14 +14,6 @@ type Handler struct {
 
 func NewHandler(service *Service) *Handler {
 	return &Handler{service: service}
-}
-
-type movieResponse struct {
-	ID              int64     `json:"id"`
-	Title           string    `json:"title"`
-	Description     string    `json:"description"`
-	DurationMinutes int       `json:"duration_minutes"`
-	CreatedAt       time.Time `json:"created_at"`
 }
 
 type movieRequest struct {
@@ -41,7 +32,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	inp := CreateInput{Title: movie.Title, Description: movie.Description, DurationMinutes: movie.DurationMinutes}
+	inp := MovieInput{Title: movie.Title, Description: movie.Description, DurationMinutes: movie.DurationMinutes}
 
 	mov, err := h.service.Create(r.Context(), inp)
 
@@ -50,17 +41,9 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	resp := movieResponse{
-		ID:              mov.ID,
-		Title:           mov.Title,
-		Description:     mov.Description,
-		DurationMinutes: mov.DurationMinutes,
-		CreatedAt:       mov.CreatedAt,
-	}
-
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	err = json.NewEncoder(w).Encode(resp)
+	err = json.NewEncoder(w).Encode(mov)
 
 	if err != nil {
 		log.Printf("encode created movie: %v", err)
@@ -81,7 +64,7 @@ func (h *Handler) GetByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeMovieJSON(w, toMovieResponse(*m))
+	writeMovieJSON(w, m)
 }
 
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
@@ -112,22 +95,62 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	response := make([]movieResponse, 0, len(movies))
-	for _, m := range movies {
-		response = append(response, toMovieResponse(m))
+	if movies == nil {
+		movies = make([]Movie, 0)
 	}
-
-	writeMovieJSON(w, response)
+	writeMovieJSON(w, movies)
 }
 
-func toMovieResponse(m Movie) movieResponse {
-	return movieResponse{
-		ID:              m.ID,
-		Title:           m.Title,
-		Description:     m.Description,
-		DurationMinutes: m.DurationMinutes,
-		CreatedAt:       m.CreatedAt,
+func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
+	var movieR movieRequest
+
+	err := json.NewDecoder(r.Body).Decode(&movieR)
+
+	if err != nil {
+		http.Error(w, "invalid json", http.StatusBadRequest)
+		return
 	}
+
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+
+	if err != nil {
+		http.Error(w, "invalid movie id", http.StatusBadRequest)
+		return
+	}
+
+	movInp := MovieInput{
+		Title:           movieR.Title,
+		Description:     movieR.Description,
+		DurationMinutes: movieR.DurationMinutes,
+	}
+
+	movie, err := h.service.Update(r.Context(), movInp, id)
+
+	if err != nil {
+		writeMovieError(w, err)
+		return
+	}
+
+	writeMovieJSON(w, movie)
+}
+
+func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+
+	if err != nil {
+		http.Error(w, "invalid movie id", http.StatusBadRequest)
+		return
+	}
+
+	err = h.service.Delete(r.Context(), id)
+
+	if err != nil {
+		writeMovieError(w, err)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+
 }
 
 func writeMovieError(w http.ResponseWriter, err error) {
