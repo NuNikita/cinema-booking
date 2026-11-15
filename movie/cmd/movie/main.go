@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cinema-booking/movie/internal/hall"
 	"cinema-booking/movie/internal/movie"
 	"cinema-booking/movie/internal/token"
 	"context"
@@ -86,18 +87,29 @@ func main() {
 
 	// ==============================================================================
 	v := token.NewVerifier(publicKey)
-	repository := movie.NewRepository(pool)
-	service := movie.NewService(repository)
-	h := movie.NewHandler(service)
+
+	movRep := movie.NewRepository(pool)
+	movServ := movie.NewService(movRep)
+	movHand := movie.NewHandler(movServ)
+
+	hallRep := hall.NewRepository(pool)
+	hallServ := hall.NewService(hallRep)
+	hallHand := hall.NewHandler(hallServ)
 
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /health", health)
-	mux.HandleFunc("PUT /movies/{id}", v.RequireAdmin(h.Update))
-	mux.HandleFunc("DELETE /movies/{id}", v.RequireAdmin(h.Delete))
-	mux.HandleFunc("POST /movies", v.RequireAdmin(h.Create))
-	mux.HandleFunc("GET /movies/{id}", h.GetByID)
-	mux.HandleFunc("GET /movies", h.List)
+
+	mux.HandleFunc("PUT /movies/{id}", v.RequireAdmin(movHand.Update))
+	mux.HandleFunc("DELETE /movies/{id}", v.RequireAdmin(movHand.Delete))
+	mux.HandleFunc("POST /movies", v.RequireAdmin(movHand.Create))
+	mux.HandleFunc("GET /movies/{id}", movHand.GetByID)
+	mux.HandleFunc("GET /movies", movHand.List)
+
+	mux.HandleFunc("POST /halls", v.RequireAdmin(hallHand.Create))
+	mux.HandleFunc("GET /halls/{id}", hallHand.GetHallByID)
+	mux.HandleFunc("GET /halls", hallHand.ListHalls)
+	mux.HandleFunc("GET /halls/{id}/seats", hallHand.ListSeats)
 
 	server := http.Server{
 		Addr:              addr,
