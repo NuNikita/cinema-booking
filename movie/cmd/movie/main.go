@@ -3,6 +3,7 @@ package main
 import (
 	"cinema-booking/movie/internal/hall"
 	"cinema-booking/movie/internal/movie"
+	"cinema-booking/movie/internal/session"
 	"cinema-booking/movie/internal/token"
 	"context"
 	"encoding/json"
@@ -96,6 +97,10 @@ func main() {
 	hallServ := hall.NewService(hallRep)
 	hallHand := hall.NewHandler(hallServ)
 
+	sessionRep := session.NewRepository(pool)
+	sessionServ := session.NewService(sessionRep)
+	sessionHand := session.NewHandler(sessionServ)
+
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /health", health)
@@ -110,6 +115,11 @@ func main() {
 	mux.HandleFunc("GET /halls/{id}", hallHand.GetHallByID)
 	mux.HandleFunc("GET /halls", hallHand.ListHalls)
 	mux.HandleFunc("GET /halls/{id}/seats", hallHand.ListSeats)
+
+	mux.HandleFunc("POST /sessions", v.RequireAdmin(sessionHand.Create))
+	mux.HandleFunc("PUT /sessions/{id}", v.RequireAdmin(sessionHand.Update))
+	mux.HandleFunc("DELETE /sessions/{id}", v.RequireAdmin(sessionHand.Delete))
+	mux.HandleFunc("GET /admin/sessions", v.RequireAdmin(sessionHand.AdminList))
 
 	server := http.Server{
 		Addr:              addr,

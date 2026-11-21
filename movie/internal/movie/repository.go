@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -18,6 +19,7 @@ func NewRepository(pool *pgxpool.Pool) *Repository {
 }
 
 var ErrMovieNotFound = errors.New("movie not found")
+var ErrMovieInUse = errors.New("movie is used by sessions")
 
 func (r *Repository) Create(ctx context.Context, movie *Movie) error {
 
@@ -64,6 +66,10 @@ func (r *Repository) Delete(ctx context.Context, id int64) error {
 	res, err := r.pool.Exec(ctx, query, id)
 
 	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+			return ErrMovieInUse
+		}
 		return fmt.Errorf("delete repository: %w", err)
 	}
 

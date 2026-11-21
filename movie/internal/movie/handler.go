@@ -157,6 +157,8 @@ func writeMovieError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, ErrInvalidInput):
 		http.Error(w, "invalid input", http.StatusBadRequest)
+	case errors.Is(err, ErrMovieInUse):
+		http.Error(w, "movie is used by sessions", http.StatusConflict)
 	case errors.Is(err, ErrMovieNotFound):
 		http.Error(w, "movie not found", http.StatusNotFound)
 	default:
