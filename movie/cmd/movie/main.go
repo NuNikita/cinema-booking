@@ -120,6 +120,11 @@ func main() {
 	mux.HandleFunc("PUT /sessions/{id}", v.RequireAdmin(sessionHand.Update))
 	mux.HandleFunc("DELETE /sessions/{id}", v.RequireAdmin(sessionHand.Delete))
 	mux.HandleFunc("GET /admin/sessions", v.RequireAdmin(sessionHand.AdminList))
+	mux.HandleFunc("POST /sessions/{id}/publish", v.RequireAdmin(sessionHand.Publish))
+	mux.HandleFunc("GET /sessions", sessionHand.List)
+	mux.HandleFunc("GET /sessions/{id}", sessionHand.GetByID)
+	mux.HandleFunc("GET /sessions/{id}/seats", sessionHand.ListSeats)
+	mux.HandleFunc("GET /admin/sessions/{id}", v.RequireAdmin(sessionHand.AdminGetByID))
 
 	server := http.Server{
 		Addr:              addr,

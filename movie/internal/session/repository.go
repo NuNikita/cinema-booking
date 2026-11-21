@@ -1,6 +1,7 @@
 package session
 
 import (
+	"cinema-booking/movie/internal/hall"
 	"context"
 	"errors"
 	"fmt"
@@ -22,6 +23,9 @@ func NewRepository(pool *pgxpool.Pool) *Repository {
 var ErrHallNotFound = errors.New("hall not found")
 var ErrMovieNotFound = errors.New("movie not found")
 var ErrScheduleConflict = errors.New("session overlaps another session")
+var ErrSessionStarted = errors.New("session has already started")
+var ErrSessionNotFound = errors.New("session not found")
+var ErrSessionPublished = errors.New("session is published")
 
 func (r *Repository) Create(ctx context.Context, input SessionInput) (*Session, error) {
 	tx, err := r.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
@@ -120,9 +124,6 @@ func (r *Repository) Create(ctx context.Context, input SessionInput) (*Session, 
 
 	return &session, nil
 }
-
-var ErrSessionNotFound = errors.New("session not found")
-var ErrSessionPublished = errors.New("session is published")
 
 func (r *Repository) Update(ctx context.Context, inp SessionInput, id int64) (*Session, error) {
 	tx, err := r.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
@@ -295,6 +296,117 @@ func (r *Repository) AdminList(ctx context.Context, limit, offset int) ([]Sessio
 	rows, err := r.pool.Query(ctx, q, limit, offset)
 
 	if err != nil {
+		return nil, fmt.Errorf("session adm list query: %w", err)
+	}
+
+	defer rows.Close()
+
+	var sessions = make([]Session, 0)
+
+	for rows.Next() {
+		var session Session
+
+		err := rows.Scan(
+			&session.ID,
+			&session.MovieID,
+			&session.HallID,
+			&session.StartsAt,
+			&session.EndsAt,
+			&session.Status,
+			&session.CreatedAt,
+		)
+
+		if err != nil {
+			return nil, fmt.Errorf("session adm list scan: %w", err)
+		}
+
+		sessions = append(sessions, session)
+
+	}
+
+	if rows.Err() != nil {
+		return nil, fmt.Errorf("session rows err: %w", rows.Err())
+	}
+
+	return sessions, nil
+
+}
+
+func (r *Repository) Publish(ctx context.Context, id int64) error {
+	tx, err := r.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
+	if err != nil {
+		return fmt.Errorf("session publish begin tx: %w", err)
+	}
+
+	defer func() {
+		rctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+
+		defer cancel()
+
+		if err := tx.Rollback(rctx); err != nil && !errors.Is(err, pgx.ErrTxClosed) {
+			log.Printf("roll back publish: %v", err)
+		}
+
+	}()
+
+	q1 := `
+	SELECT status, starts_at
+	FROM sessions
+	WHERE id = $1
+	FOR UPDATE
+`
+	var status string
+	var startsAt time.Time
+	err = tx.QueryRow(ctx, q1, id).Scan(&status, &startsAt)
+
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrSessionNotFound
+		}
+		return fmt.Errorf("publish query row: %w", err)
+	}
+
+	if status == "published" {
+		return nil
+	}
+
+	if !startsAt.After(time.Now()) {
+		return ErrSessionStarted
+	}
+
+	q2 := `
+	UPDATE sessions
+	SET status = 'published'
+	WHERE id = $1
+`
+	_, err = tx.Exec(ctx, q2, id)
+
+	if err != nil {
+		return fmt.Errorf("publish query 2: %w", err)
+	}
+
+	err = tx.Commit(ctx)
+
+	if err != nil {
+		return fmt.Errorf("publish commit: %w", err)
+	}
+
+	return nil
+
+}
+
+func (r *Repository) List(ctx context.Context, limit, offset int) ([]Session, error) {
+	q := `
+	SELECT id, movie_id, hall_id, starts_at,
+    ends_at, status, created_at
+	FROM sessions
+	WHERE status = 'published'
+	ORDER BY id
+	LIMIT $1 OFFSET $2
+`
+	rows, err := r.pool.Query(ctx, q, limit, offset)
+
+	if err != nil {
 		return nil, fmt.Errorf("session list query: %w", err)
 	}
 
@@ -328,5 +440,102 @@ func (r *Repository) AdminList(ctx context.Context, limit, offset int) ([]Sessio
 	}
 
 	return sessions, nil
+}
+
+func (r *Repository) AdminGetByID(ctx context.Context, id int64) (*Session, error) {
+	q := `
+	SELECT id, movie_id, hall_id, starts_at,
+    ends_at, status, created_at
+	FROM sessions
+	WHERE id = $1
+`
+	var session Session
+	err := r.pool.QueryRow(ctx, q, id).Scan(
+		&session.ID,
+		&session.MovieID,
+		&session.HallID,
+		&session.StartsAt,
+		&session.EndsAt,
+		&session.Status,
+		&session.CreatedAt)
+
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrSessionNotFound
+		}
+		return nil, fmt.Errorf("adm get by id query row: %w", err)
+	}
+
+	return &session, nil
+
+}
+
+func (r *Repository) GetByID(ctx context.Context, id int64) (*Session, error) {
+	q := `
+	SELECT id, movie_id, hall_id, starts_at,
+    ends_at, status, created_at
+	FROM sessions
+	WHERE id = $1
+`
+	var session Session
+	err := r.pool.QueryRow(ctx, q, id).Scan(
+		&session.ID,
+		&session.MovieID,
+		&session.HallID,
+		&session.StartsAt,
+		&session.EndsAt,
+		&session.Status,
+		&session.CreatedAt)
+
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrSessionNotFound
+		}
+		return nil, fmt.Errorf("adm get by id query row: %w", err)
+	}
+
+	if session.Status == "draft" {
+		return nil, ErrSessionNotFound
+	}
+
+	return &session, nil
+
+}
+
+func (r *Repository) ListSeats(ctx context.Context, id int64) ([]hall.Seat, error) {
+	q := `
+	SELECT s.id, s.hall_id, s.row_number, s.seat_number
+	FROM sessions AS sess
+	INNER JOIN seats AS s
+	ON sess.hall_id = s.hall_id
+	WHERE sess.id = $1 AND sess.status = 'published'
+	ORDER BY s.row_number, s.seat_number
+`
+	rows, err := r.pool.Query(ctx, q, id)
+
+	if err != nil {
+		return nil, fmt.Errorf("query session seats: %w", err)
+	}
+	defer rows.Close()
+
+	seats := make([]hall.Seat, 0)
+
+	for rows.Next() {
+		var seat hall.Seat
+
+		err := rows.Scan(&seat.ID, &seat.HallID, &seat.RowNumber, &seat.SeatNumber)
+
+		if err != nil {
+			return nil, fmt.Errorf("scan rows get seats: %w", err)
+		}
+
+		seats = append(seats, seat)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("rows get seats: %w", err)
+	}
+
+	return seats, nil
 
 }

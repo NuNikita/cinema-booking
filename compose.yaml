@@ -29,6 +29,19 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+  movie:
+    build: ./movie
+    environment:
+      HTTP_ADDR: ":8082"
+      DATABASE_URL: "postgres://movie_app:movie_local_password@postgres:5432/movie_db?sslmode=disable"
+      JWT_PUBLIC_KEY_PATH: "/keys/public.pem"
+    ports:
+      - "127.0.0.1:8082:8082"
+    volumes:
+      - ./keys/public.pem:/keys/public.pem:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
 
 volumes:
   postgres_data:
