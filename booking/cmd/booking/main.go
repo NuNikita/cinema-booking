@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cinema-booking/booking/internal/token"
 	"context"
 	"encoding/json"
 	"errors"
@@ -38,6 +39,16 @@ func main() {
 	if databaseURL == "" {
 		log.Fatal("DATABASE_URL is required")
 	}
+
+	publicKeyPath := os.Getenv("JWT_PUBLIC_KEY_PATH")
+	if publicKeyPath == "" {
+		log.Fatal("JWT_PUBLIC_KEY_PATH is required")
+	}
+	// Check key configuration at startup; the verifier will be wired to booking handlers.
+	if _, err := token.LoadPublicKey(publicKeyPath); err != nil {
+		log.Fatalf("load public key: %v", err)
+	}
+	log.Print("public key loaded")
 
 	ctx, stop := signal.NotifyContext(
 		context.Background(),
