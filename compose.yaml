@@ -42,6 +42,18 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-
+  booking:
+    build: ./booking
+    environment:
+      HTTP_ADDR: ":8083"
+      DATABASE_URL: "postgres://booking_app:booking_local_password@postgres:5432/booking_db?sslmode=disable"
+      JWT_PUBLIC_KEY_PATH: "/keys/public.pem"
+    ports:
+      - "127.0.0.1:8083:8083"
+    volumes:
+      - ./keys/public.pem:/keys/public.pem:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
 volumes:
   postgres_data:
