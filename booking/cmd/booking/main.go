@@ -88,6 +88,10 @@ func main() {
 	handler := booking.NewHandler(service)
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /bookings", verifier.RequireAuth(handler.Create))
+	mux.HandleFunc("GET /bookings", verifier.RequireAuth(handler.List))
+	mux.HandleFunc("GET /bookings/{id}", verifier.RequireAuth(handler.GetByID))
+	mux.HandleFunc("DELETE /bookings/{id}", verifier.RequireAuth(handler.Cancel))
+	mux.HandleFunc("GET /sessions/{id}/booked-seats", handler.ListBookedSeats)
 	mux.HandleFunc("GET /health", health)
 
 	server := http.Server{
