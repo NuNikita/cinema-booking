@@ -1,6 +1,8 @@
 package main
 
 import (
+	"cinema-booking/booking/internal/booking"
+	"cinema-booking/booking/internal/movieclient"
 	"cinema-booking/booking/internal/token"
 	"context"
 	"encoding/json"
@@ -44,8 +46,8 @@ func main() {
 	if publicKeyPath == "" {
 		log.Fatal("JWT_PUBLIC_KEY_PATH is required")
 	}
-	// Check key configuration at startup; the verifier will be wired to booking handlers.
-	if _, err := token.LoadPublicKey(publicKeyPath); err != nil {
+	publicKey, err := token.LoadPublicKey(publicKeyPath)
+	if err != nil {
 		log.Fatalf("load public key: %v", err)
 	}
 	log.Print("public key loaded")
@@ -75,7 +77,17 @@ func main() {
 
 	log.Print("database connected")
 
+	movieURL := os.Getenv("MOVIE_URL")
+	if movieURL == "" {
+		log.Fatal("MOVIE_URL is required")
+	}
+	verifier := token.NewVerifier(publicKey)
+	movieClient := movieclient.NewClient(movieURL)
+	repo := booking.NewRepository(pool)
+	service := booking.NewService(repo, movieClient)
+	handler := booking.NewHandler(service)
 	mux := http.NewServeMux()
+	mux.HandleFunc("POST /bookings", verifier.RequireAuth(handler.Create))
 	mux.HandleFunc("GET /health", health)
 
 	server := http.Server{
